@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang='fr'><head><meta charset='utf-8'>
+<meta name='viewport' content='width=device-width,initial-scale=1'>
+<title>Fermes en balade</title>
+<link rel='stylesheet' href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'>
+<script src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'></script>
+<style>
+html,body{margin:0;height:100%}#map{height:100%}
+#bar{position:fixed;top:0;left:0;right:0;z-index:1000;background:#fffc;padding:6px;font:14px sans-serif}
+#btns{position:fixed;bottom:0;left:0;right:0;z-index:1000;display:flex;gap:4px;padding:6px;background:#fffd}
+button{padding:10px;font-size:14px;border-radius:10px;border:0;background:#5a3;color:#fff}
+#btns button{flex:1}
+#modal{display:none;position:fixed;z-index:2000;left:5%;right:5%;top:12%;background:#fff;border-radius:16px;padding:14px;font:15px sans-serif;box-shadow:0 4px 20px #0006;max-height:70%;overflow:auto}
+#modal button{margin:3px}
+</style></head><body>
+<div id='map'></div><div id='bar'></div><div id='modal'></div>
+<div id='btns'>
+<button onclick='farm()'>Ma ferme</button>
+<button onclick='newPen()'>Enclos</button>
+<button onclick='market()'>Marché</button>
+<button onclick='gift()'>Cadeau</button>
+<button onclick='toggleTest()'>Test</button>
+</div>
+<script>
+const A={poule:{n:'Poule',e:'🐔',r:'oeufs',d:4,p:50},vache:{n:'Vache',e:'🐄',r:'lait',d:3,p:150},mouton:{n:'Mouton',e:'🐑',r:'laine',d:2,p:400},daim:{n:'Daim',e:'🦌',r:'bois',d:2,p:1000}};
+const R={oeufs:5,lait:12,laine:30,bois:60};
+const CAP={small:4,large:6,home:6};
+let S=JSON.parse(localStorage.getItem('fermes')||'null')||{coins:300,n:0,pens:[],ai:{},res:{},gifts:0,test:false};
+let pos=null,me=null,walked=0,markers=[],centered=false;
+const map=L.map('map').setView([48.8566,2.3522],17);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+const $=id=>document.getElementById(id);
+const save=()=>localStorage.setItem('fermes',JSON.stringify(S));
+const dist=(a,b)=>map.distance([a.lat,a.lng],[b.lat,b.lng]);
+const near=p=>pos&&dist(pos,p)<=10;
+const pen=id=>S.pens.find(p=>p.id===id);
+const day=()=>new Date().toDateString();
+function tick(p){
+  const now=Date.now(),d=(now-p.last)/864e5;p.last=now;
+  if(!p.species||!p.count)return;
+  const a=A[p.species],cap=3*p.count*a.d;
+  p.stock=Math.min(cap,p.stock+d*p.count*a.d*p.happy/100);
+  p.happy=Math.max(0,p.happy-d*10);
+}
+function bar(){
+  const r=Object.keys(S.res).filter(k=>S.res[k]>0).map(k=>S.res[k]+' '+k).join(', ');
+  $('bar').innerHTML=`💰 ${Math.floor(S.coins)} · 🎁 ${S.gifts} · ${r||'rien en stock'}${S.test?' · MODE TEST':''}${pos?'':' · en attente du GPS'}`;
+}
+function show(h){$('modal').innerHTML=h+`<p><button onclick='hide()'>Fermer</button></p>`;$('modal').style.display='block'}
+function hide(){$('modal').style.display='none'}
+function draw(){
+  markers.forEach(m=>m.remove());markers=[];
+  S.pens.forEach(p=>{
+    tick(p);
+    const ic=p.size==='home'?'🏠':(p.species?A[p.species].e:'🟫');
+    const m=L.marker([p.lat,p.lng],{icon:L.divIcon({html:`<div style='font-size:28px'>${ic}</div>`,className:'',iconSize:[32,32]})}).addTo(map);
+    m.on('click',()=>openPen(p.id));
+    markers.push(m,L.circle([p.lat,p.lng],{radius:10,color:'#5a3',weight:1}).addTo(map));
+  });
+  bar();save();
+}
+function setPos(lat,lng,acc){
+  if(pos){const d=dist(pos,{lat,lng});if(d>3&&d<100){walked+=d;if(walked>=200){walked=0;if(Math.random()<0.6){S.gifts++}}}}
+  pos={lat,lng,acc};
+  if(me)me.remove();
+  me=L.circleMarker([lat,lng],{radius:8,color:'#06f'}).addTo(map);
+  if(!centered){map.setView([lat,lng],18);centered=true}
+  bar();save();
+}
+if(navigator.geolocation){
+  navigator.geolocation.watchPosition(p=>{if(!S.test)setPos(p.coords.latitude,p.coords.longitude,p.coords.accuracy)},e=>show(`GPS indisponible : ${e.message}`),{enableHighAccuracy:true,maximumAge:2000});
+}
+map.on('click',e=>{if(S.test)setPos(e.latlng.lat,e.latlng.lng,0)});
+function toggleTest(){S.test=!S.test;save();bar();show(S.test?`Mode test : touchez la carte pour vous déplacer.`:`Mode test coupé : retour au vrai GPS.`)}
+function farm(){
+  const h=S.pens.find(p=>p.size==='home');
+  if(h)return openPen(h.id);
+  if(!pos)return show(`Pas encore de position GPS.`);
+  S.pens.push({id:Date.now(),lat:pos.lat,lng:pos.lng,size:'home',species:null,count:0,happy:50,stock:0,last:Date.now()});
+  draw();show(`Votre ferme principale est posée ici. Touchez-la pour la gérer.`);
+}
+function price(size){
+  const b=S.n<4?[200,350,600,1000][S.n]:Math.round(1000*Math.pow(1.5,S.n-3));
+  return size==='large'?b*2:b;
+}
+function newPen(){
+  show(`<b>Poser un enclos ici</b><br>
+  <button onclick='place("small")'>Petit (4 animaux) : ${price('small')} 💰</button><br>
+  <button onclick='place("large")'>Grand (6 animaux) : ${price('large')} 💰</button>`);
+}
+async function onRoad(){
+  const q=`[out:json];way(around:8,${pos.lat},${pos.lng})[highway];out tags;`;
+  const r=await fetch('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(q));
+  const j=await r.json();
+  return j.elements.some(w=>!['footway','path','steps','cycleway','pedestrian'].includes(w.tags.highway));
+}
+async function place(size){
+  if(!pos)return show(`Pas encore de position GPS.`);
+  if(!S.pens.some(p=>p.size==='home'))return show(`Posez d'abord votre ferme principale avec le bouton Ma ferme.`);
+  const c=price(size);
+  if(S.coins<c)return show(`Pas assez de pièces : il en faut ${c}.`);
+  if(S.pens.some(p=>dist(pos,p)<75))return show(`Trop proche d'un autre enclos : il faut 75 mètres d'écart.`);
+  show(`Vérification de l'emplacement...`);
+  try{if(await onRoad())return show(`Impossible : vous êtes sur une route.`)}catch(e){return show(`Vérification des routes impossible, réessayez.`)}
+  S.coins-=c;S.n++;
+  S.pens.push({id:Date.now(),lat:pos.lat,lng:pos.lng,size,species:null,count:0,happy:50,stock:0,last:Date.now()});
+  draw();show(`Enclos posé !`);
+}
+function openPen(id){
+  const p=pen(id);tick(p);
+  const cap=CAP[p.size],ok=near(p);
+  let h=`<b>${p.size==='home'?'Ma ferme':(p.size==='large'?'Grand enclos':'Petit enclos')}</b><br>`;
+  h+=p.species?`${A[p.species].e} ${p.count}/${cap} ${A[p.species].n}<br>😊 bonheur ${Math.round(p.happy)}/100<br>📦 ${Math.floor(p.stock)} ${A[p.species].r} à récolter<br>`:`Vide (${cap} places)<br>`;
+  if(!ok)return show(h+`<i>Approchez-vous à 10 m pour agir${pos?' (vous êtes à '+Math.round(dist(pos,p))+' m)':''}.</i>`);
+  if(p.species)h+=`<button onclick='act(${id},"feed")'>Nourrir</button><button onclick='act(${id},"play")'>Jouer</button><button onclick='act(${id},"take")'>Récolter</button><button onclick='act(${id},"back")'>Rapatrier (${20*p.count} 💰)</button><br>`;
+  if(p.count<cap)Object.keys(A).filter(s=>!p.species||p.species===s).forEach(s=>{
+    h+=`<button onclick='act(${id},"buy","${s}")'>Acheter ${A[s].e} ${A[s].p} 💰</button>`;
+    if(S.ai[s]>0)h+=`<button onclick='act(${id},"put","${s}")'>Poser ${A[s].e} (inventaire : ${S.ai[s]})</button>`;
+  });
+  show(h);
+}
+function act(id,w,s){
+  const p=pen(id);tick(p);
+  if(!near(p))return show(`Trop loin de l'enclos.`);
+  if(w==='feed'){if(p.fed===day())return show(`Déjà nourris aujourd'hui.`);p.fed=day();p.happy=Math.min(100,p.happy+20)}
+  if(w==='play')p.happy=Math.min(100,p.happy+5);
+  if(w==='take'||w==='back'){const n=Math.floor(p.stock),r=A[p.species].r;S.res[r]=(S.res[r]||0)+n;p.stock-=n}
+  if(w==='back'){
+    const c=20*p.count;if(S.coins<c)return show(`Il faut ${c} pièces pour rapatrier.`);
+    S.coins-=c;S.ai[p.species]=(S.ai[p.species]||0)+p.count;p.species=null;p.count=0;p.stock=0;
+  }
+  if(w==='buy'){
+    if(S.coins<A[s].p)return show(`Pas assez de pièces.`);
+    S.coins-=A[s].p;if(!p.species){p.species=s;p.happy=50;p.stock=0}p.count++;
+  }
+  if(w==='put'){
+    S.ai[s]--;if(!p.species){p.species=s;p.happy=50;p.stock=0}p.count++;
+  }
+  draw();openPen(id);
+}
+function market(){
+  let h=`<b>Marché</b><br>`,t=0;
+  Object.keys(S.res).forEach(k=>{if(S.res[k]>0){h+=`${S.res[k]} ${k} à ${R[k]} 💰<br>`;t+=S.res[k]*R[k]}});
+  h+=t?`<button onclick='sell()'>Tout vendre : ${t} 💰</button>`:`Rien à vendre.`;
+  show(h);
+}
+function sell(){
+  Object.keys(S.res).forEach(k=>{S.coins+=S.res[k]*R[k];S.res[k]=0});
+  draw();market();
+}
+function gift(){
+  if(S.gifts<1)return show(`Aucun cadeau pour l'instant. Marchez un peu !`);
+  S.gifts--;
+  if(Math.random()<0.5){const c=20+Math.floor(Math.random()*40);S.coins+=c;show(`🎁 ${c} pièces !`)}
+  else{const k=Object.keys(R)[Math.floor(Math.random()*4)],n=1+Math.floor(Math.random()*3);S.res[k]=(S.res[k]||0)+n;show(`🎁 ${n} ${k} !`)}
+  draw();
+}
+draw();setInterval(draw,60000);
+</script></body></html>
