@@ -41,6 +41,7 @@ const pen=id=>S.pens.find(p=>p.id===id);
 const today=()=>new Date().toDateString();
 function tick(p){
   const now=Date.now();
+  if(S.test){const extra=(now-p.last)*1439;p.last-=extra;p.animals.forEach(a=>a.fed-=extra)}
   p.animals.forEach(a=>{
     const d=A[p.species].d,fedTime=Math.max(0,Math.min(now,a.fed)-p.last)/DAY;
     a.stock=Math.min(3*d,a.stock+fedTime*d*a.h/100);
@@ -72,8 +73,13 @@ function setPos(lat,lng){
   bar();save();
 }
 navigator.geolocation.watchPosition(p=>{if(!S.test)setPos(p.coords.latitude,p.coords.longitude)},e=>show('GPS indisponible : autorisez la localisation.'),{enableHighAccuracy:true,maximumAge:2000});
-map.on('click',e=>{if(S.test)setPos(e.latlng.lat,e.latlng.lng)});
-function toggleTest(){S.test=!S.test;draw();show(S.test?'Mode test : touchez la carte pour vous déplacer.':'Retour au vrai GPS.')}
+let placing=null,zone=null;
+map.on('click',e=>{
+  if(placing)return putPen(e.latlng);
+  if(S.test)setPos(e.latlng.lat,e.latlng.lng);
+});
+function stopPlacing(){placing=null;if(zone)zone.remove();zone=null}
+function toggleTest(){stopPlacing();draw();S.test=!S.test;draw();show(S.test?'Mode test : touchez la carte pour vous déplacer. Une journée passe en 1 minute.':'Retour au vrai GPS et au temps normal.')}
 const newP=size=>({id:Date.now(),lat:pos.lat,lng:pos.lng,size,species:null,animals:[],toys:[],last:Date.now()});
 function farm(){
   const h=S.pens.find(p=>p.size==='home');if(h)return openPen(h.id);
@@ -84,19 +90,27 @@ const price=s=>(S.n<4?[150,300,500,800][S.n]:Math.round(800*1.5**(S.n-3)))*(s===
 function newPen(){
   show(`<b>Poser un enclos ici</b><br><button onclick="place('small')">Petit, 4 animaux : ${price('small')} 💰</button><button onclick="place('large')">Grand, 6 animaux : ${price('large')} 💰</button>`);
 }
-async function place(size){
+function place(size){
   if(!pos)return show('Pas encore de position GPS.');
   if(!S.pens.some(p=>p.size==='home'))return show('Posez d’abord votre ferme avec « Ma ferme ».');
-  const c=price(size),here=newP(size);
-  if(S.coins<c)return show(`Il faut ${c} pièces.`);
+  if(S.coins<price(size))return show(`Il faut ${price(size)} pièces.`);
+  stopPlacing();placing=size;hide();map.setView([pos.lat,pos.lng],19);
+  zone=L.circle([pos.lat,pos.lng],{radius:10,color:'#e0a000'}).addTo(map);
+  $('bar').textContent='Touchez le cercle jaune, à côté de la route';
+}
+async function putPen(at){
+  const size=placing,c=price(size),here={...newP(size),lat:at.lat,lng:at.lng};
+  if(dist(pos,here)>10)return show('Touchez à l’intérieur du cercle jaune (10 m).');
+  stopPlacing();bar();
   if(S.pens.some(p=>dist(here,p)<75))return show('Trop proche : il faut 75 m entre deux enclos.');
   show('Vérification de l’emplacement...');
   try{
-    const q=`[out:json];way(around:8,${here.lat},${here.lng})[highway];out tags;`;
+    const q=`[out:json];way(around:4,${here.lat},${here.lng})[highway];out tags;`;
     const j=await(await fetch('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(q))).json();
-    if(j.elements.some(w=>!['footway','path','steps','cycleway','pedestrian'].includes(w.tags.highway)))return show('Impossible : vous êtes sur une route.');
+    if(j.elements.some(w=>!['footway','path','steps','cycleway','pedestrian'].includes(w.tags.highway)))return show('Cet endroit est sur la route. Appuyez sur « Enclos » et touchez un peu plus sur le côté.');
   }catch(e){return show('Vérification des routes impossible, réessayez.')}
-  S.coins-=c;S.n++;S.pens.push(here);draw();show('Enclos posé !');
+  if(!pay(c))return show('Pas assez de pièces.');
+  S.n++;S.pens.push(here);draw();show('Enclos posé !');
 }
 function openPen(id){
   const p=pen(id);tick(p);const cap=CAP[p.size],ok=near(p);
@@ -158,5 +172,5 @@ function gift(){
   if(!S.gifts)return show('Aucun cadeau. Marchez 100 m !');
   S.gifts--;const c=20+Math.floor(Math.random()*40);S.coins+=c;draw();show(`🎁 ${c} pièces !`);
 }
-draw();setInterval(draw,60000);
+draw();setInterval(()=>{if(!placing)draw()},10000);
 </script></body></html>
