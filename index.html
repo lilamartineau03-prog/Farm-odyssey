@@ -1,105 +1,106 @@
 <!DOCTYPE html>
-<html lang="fr" translate="no"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="google" content="notranslate">
+<html lang="fr" translate="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="google" content="notranslate">
 <title>Farm Odyssey</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
-html,body{margin:0;height:100%;font-family:sans-serif;color:#2d3a1f}#map{height:100%}
-#bar,#btns{position:fixed;left:0;right:0;z-index:1000;background:#fff6dc;padding:8px}
-#bar{top:0;font-weight:bold}#btns{bottom:0;display:flex;gap:4px}#btns button{flex:1;margin:0}
-button{padding:10px;margin:3px 3px 3px 0;border:0;border-bottom:3px solid #3f6f22;border-radius:12px;background:#62a036;color:#fff;font-size:14px}
-#modal{display:none;position:fixed;z-index:2000;left:4%;right:4%;top:8%;max-height:75%;overflow:auto;background:#fff6dc;border:4px solid #a86b32;border-radius:18px;padding:12px}
-.animal{border-top:2px dashed #a86b32;padding:6px 0}
+html,body{margin:0;height:100%;font:500 15px 'Baloo 2',sans-serif;color:#3b2a14}#map{height:100%}
+#bar,#btns,#modal{position:fixed;left:8px;right:8px;background:#fff3d1;border:4px solid #a5652b;border-radius:20px;box-sizing:border-box}
+#bar{top:8px;z-index:1000;padding:6px 12px;font-weight:800}#btns{bottom:8px;z-index:1000;display:flex;gap:4px;padding:6px}
+button{font:800 14px 'Baloo 2',sans-serif;color:#3b2a14;background:#ffc53d;border:0;border-bottom:4px solid #b97a12;border-radius:14px;padding:8px 10px;margin:3px}
+#btns button{flex:1;margin:0;padding:8px 2px}button:disabled{opacity:.45}
+#modal{display:none;z-index:2000;top:60px;bottom:8px;overflow:auto;padding:10px}
+.pre{background:linear-gradient(#8fd3ff 0 22%,#9bd04f 22%);border-radius:14px;min-height:150px;padding:30px 4px 4px;display:flex;flex-wrap:wrap;justify-content:center;border-bottom:10px double #a5652b}
+.bete{background:none;border:3px solid transparent;padding:0;width:82px}.sel{border-color:#fff;background:#fff6}
+.jauge{height:14px;background:#e6d3a3;border-radius:8px}.jauge i{display:block;height:14px;background:#e8503a;border-radius:8px}
+h2{margin:4px 0;font-size:21px}
 </style></head><body>
 <div id="map"></div><div id="bar"></div><div id="modal"></div>
-<div id="btns"><button onclick="farm()">Ma ferme</button><button onclick="newPen()">Enclos</button><button onclick="market()">Marché</button><button onclick="gift()">Cadeau</button><button onclick="toggleTest()">Test</button></div>
+<div id="btns"><button onclick="farm()">Ma ferme</button><button onclick="newPen()">Enclos</button><button onclick="market()">Marché</button><button onclick="reserve()">Réserve</button><button onclick="toggleTest()">Test</button></div>
 <script>
-const A={poule:{n:'Poule',e:'🐔',r:'oeufs',d:4,p:40,f:'grain'},vache:{n:'Vache',e:'🐄',r:'lait',d:3,p:150,f:'herbe'},mouton:{n:'Mouton',e:'🐑',r:'laine',d:2,p:400,f:'herbe'},daim:{n:'Daim',e:'🦌',r:'bois',d:2,p:1000,f:'mousse'}};
-const R={oeufs:5,lait:12,laine:30,bois:60},F={grain:2,herbe:5,mousse:20};
-const G={balle:{e:'⚽',p:40,g:0.2},corde:{e:'🪢',p:150,g:0.4},cabane:{e:'🛖',p:500,g:0.8}};
-const CAP={small:4,large:6,home:6},DAY=864e5;
-const animal=h=>({h,fed:0,stock:0,played:{}});
+const A={vache:{n:'Vache',r:'lait',d:3,p:150,c:'#fff'},poule:{n:'Poule',r:'oeufs',d:4,p:40,c:'#fff0c2'},mouton:{n:'Mouton',r:'laine',d:2,p:400,c:'#f1ece2'},daim:{n:'Daim',r:'bois',d:2,p:1000,c:'#d99a5b'}};
+const R={lait:12,oeufs:5,laine:30,bois:60};
+const SIZE={small:['Petit enclos',4,100],medium:['Moyen enclos',8,250],large:['Grand enclos',12,500],home:['Ma ferme',8,0]};
+const SHOP={foin2:['Petite botte, 2 repas',10,'foin',2],foin4:['Botte moyenne, 4 repas',18,'foin',4],foin8:['Grosse botte, 8 repas',32,'foin',8],brosse:['Brosse, 20 nettoyages',30,'brosse',20]};
+const BALL={simple:['Ballon simple',40,0.2,20],cuir:['Ballon en cuir',150,0.4,50],geant:['Ballon géant',500,0.8,120]};
+const NOMS=['Marguerite','Noisette','Caramel','Praline','Biscotte','Pâquerette','Réglisse','Vanille'];
+const DAY=864e5,$=i=>document.getElementById(i);
+const animal=(sp,h=50)=>({id:Math.random().toString(36).slice(2),sp,name:NOMS[Math.random()*8|0],born:Date.now(),h,fed:0,water:0,clean:0,played:0,stock:0});
 function load(){
-  let s=JSON.parse(localStorage.getItem('fermes2')||'null');if(s)return s;
-  s={coins:600,n:0,pens:[],inv:{},res:{},food:{grain:5,herbe:0,mousse:0},gifts:0,test:false};
-  const o=JSON.parse(localStorage.getItem('fermes')||'null');if(!o)return s;
-  s.coins=Math.max(600,o.coins);s.n=o.n;s.res=o.res;s.gifts=o.gifts;
-  s.pens=o.pens.map(p=>({id:p.id,lat:p.lat,lng:p.lng,size:p.size,species:p.species,toys:[],last:Date.now(),animals:Array.from({length:p.count},()=>animal(50))}));
-  for(const k in o.ai)s.inv[k]=Array.from({length:o.ai[k]},()=>animal(50));
+  let s=JSON.parse(localStorage.getItem('fermes3')||'null');if(s)return s;
+  s={coins:600,pens:[],reserve:[],res:{},food:{foin:8,brosse:20},items:[],test:false};
+  const o=JSON.parse(localStorage.getItem('fermes2')||'null');if(!o)return s;
+  s.coins=Math.max(600,o.coins);s.res=o.res;
+  s.food.foin+=Object.values(o.food).reduce((x,y)=>x+y,0);
+  const conv=(a,sp)=>({...animal(sp,a.h),stock:a.stock});
+  s.pens=o.pens.map(p=>{(p.toys||[]).forEach(t=>s.coins+={balle:40,corde:150,cabane:500}[t]);return{...p,size:p.size==='large'?'medium':p.size,ball:null,animals:p.animals.map(a=>conv(a,p.species))}});
+  for(const k in o.inv)s.reserve.push(...o.inv[k].map(a=>conv(a,k)));
   return s;
 }
-let S=load(),pos=null,me=null,walked=0,marks=[],centered=false;
-const $=i=>document.getElementById(i);
-const map=L.map('map').setView([48.8566,2.3522],17);
+let S=load(),pos=null,me=null,walked=0,marks=[],centered=false,cur=null,sel=0,placing=null,zone=null;
+const map=L.map('map',{zoomControl:false}).setView([48.8566,2.3522],17);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
-const save=()=>localStorage.setItem('fermes2',JSON.stringify(S));
+const save=()=>localStorage.setItem('fermes3',JSON.stringify(S));
 const dist=(a,b)=>map.distance([a.lat,a.lng],[b.lat,b.lng]);
-const near=p=>pos&&dist(pos,p)<=10;
-const pen=id=>S.pens.find(p=>p.id===id);
-const today=()=>new Date().toDateString();
+const near=p=>pos&&dist(pos,p)<=10,pen=id=>S.pens.find(p=>p.id===id);
+function pay(c){if(S.coins<c)return false;S.coins-=c;return true}
+function svg(sp,w=72){
+  const c=A[sp].c,small=sp==='poule';
+  const extra={vache:'<ellipse cx="62" cy="42" rx="14" ry="11" fill="#5a3a22"/><path d="M14 18l-6-10M40 18l6-10" stroke="#d9a441" stroke-width="6"/>',poule:'<path d="M18 18q4-18 9-4q7-12 9 6" fill="#e8503a"/><path d="M6 34l-6 6 10 3" fill="#f59a23"/>',mouton:'<g fill="#fff"><circle cx="42" cy="34" r="14"/><circle cx="62" cy="32" r="16"/><circle cx="76" cy="48" r="13"/></g>',daim:'<path d="M18 16L8 0M12 7L2 8M36 16L46 0M42 7L52 8" stroke="#6b3f1d" stroke-width="5"/>'}[sp];
+  return `<svg width="${w}" height="${w}" viewBox="0 0 100 100"><ellipse cx="52" cy="90" rx="42" ry="8" fill="#4f7f26" opacity=".4"/><path d="M${small?'40 70v18M60 70v18':'26 68v20M76 68v20'}" stroke="${small?'#f59a23':'#8a6a48'}" stroke-width="9"/><ellipse cx="54" cy="54" rx="40" ry="27" fill="${c}" stroke="#6b4a2a" stroke-width="3"/>${extra}<circle cx="27" cy="36" r="23" fill="${c}" stroke="#6b4a2a" stroke-width="3"/><circle cx="19" cy="32" r="4"/><circle cx="35" cy="32" r="4"/><ellipse cx="24" cy="47" rx="11" ry="7" fill="#ffab9c"/></svg>`;
+}
 function tick(p){
   const now=Date.now();
-  if(S.test){const extra=(now-p.last)*1439;p.last-=extra;p.animals.forEach(a=>a.fed-=extra)}
+  if(S.test){const x=(now-p.last)*1439;p.last-=x;p.animals.forEach(a=>{a.fed-=x;a.water-=x;a.clean-=x;a.played-=x})}
   p.animals.forEach(a=>{
-    const d=A[p.species].d,fedTime=Math.max(0,Math.min(now,a.fed)-p.last)/DAY;
-    a.stock=Math.min(3*d,a.stock+fedTime*d*a.h/100);
-    a.h=Math.max(0,a.h-Math.max(0,now-Math.max(p.last,a.fed))/DAY);
+    const d=A[a.sp].d,dt=(now-p.last)/DAY,ok=t=>Math.max(0,Math.min(now,t)-p.last)/DAY;
+    a.stock=Math.min(3*d,a.stock+Math.min(ok(a.fed),ok(a.water))*d*a.h/100);
+    a.h=Math.max(0,a.h-dt-3*(dt-ok(a.fed))-3*(dt-ok(a.water))-(dt-ok(a.clean)));
   });
   p.last=now;
 }
-function bar(){
-  $('bar').textContent=`💰 ${Math.floor(S.coins)}   🎁 ${S.gifts}${S.test?'   MODE TEST':''}${pos?'':'   GPS en attente'}`;
-}
-function show(h){$('modal').innerHTML=h+'<p><button onclick="hide()">Fermer</button></p>';$('modal').style.display='block'}
-function hide(){$('modal').style.display='none'}
+function bar(){$('bar').textContent=`💰 ${Math.floor(S.coins)}   🌾 ${S.food.foin}   🧹 ${S.food.brosse}${S.test?'   TEST':''}${pos?'':'   GPS en attente'}`}
+function show(h){$('modal').innerHTML='<button onclick="hide()">Fermer</button>'+h;$('modal').style.display='block';bar()}
+function hide(){cur=null;$('modal').style.display='none'}
+const pin=(p,html,fn)=>{const m=L.marker([p.lat,p.lng],{icon:L.divIcon({html,className:'',iconSize:[44,44]})}).addTo(map).on('click',fn);marks.push(m)};
 function draw(){
   marks.forEach(m=>m.remove());marks=[];
-  S.pens.forEach(p=>{
-    tick(p);
-    const icon=p.size==='home'?'🏠':p.species?A[p.species].e:'🟫';
-    const m=L.marker([p.lat,p.lng],{icon:L.divIcon({html:`<div style="font-size:28px">${icon}</div>`,className:'',iconSize:[32,32]})}).addTo(map);
-    m.on('click',()=>openPen(p.id));
-    marks.push(m,L.circle([p.lat,p.lng],{radius:10,color:'#62a036',weight:1}).addTo(map));
-  });
+  S.pens.forEach(p=>{tick(p);pin(p,p.size!=='home'&&p.animals[0]?svg(p.animals[0].sp,44):`<div style="font-size:32px">${p.size==='home'?'🏡':'🟫'}</div>`,()=>openPen(p.id))});
+  S.items.forEach((it,i)=>pin(it,`<div style="font-size:30px">${{bois:'🪵',pierre:'🪨',paille:'🌾',pièces:'💰'}[it.k]}</div>`,()=>take(i)));
   bar();save();
 }
+function take(i){
+  const it=S.items[i];if(!near(it))return show('<h2>Approchez à 10 m pour le ramasser</h2>');
+  if(it.k==='pièces')S.coins+=30;else S.res[it.k]=(S.res[it.k]||0)+1;
+  S.items.splice(i,1);draw();show(`<h2>Trouvé : ${it.k} !</h2>`);
+}
 function setPos(lat,lng){
-  if(pos){const d=dist(pos,{lat,lng});if(d>3&&d<100){walked+=d;if(walked>=100){walked=0;S.gifts++}}}
+  if(pos){const d=dist(pos,{lat,lng});if(d>3&&d<100){walked+=d;if(walked>=100){walked=0;S.items=[...S.items.slice(-4),{lat:lat+(Math.random()-.5)/2500,lng:lng+(Math.random()-.5)/2000,k:['bois','pierre','paille','pièces'][Math.random()*4|0]}];draw()}}}
   pos={lat,lng};if(me)me.remove();
-  me=L.circleMarker([lat,lng],{radius:8,color:'#06f'}).addTo(map);
+  me=L.circleMarker([lat,lng],{radius:9,color:'#fff',fillColor:'#2f7de1',fillOpacity:1}).addTo(map);
   if(!centered){map.setView([lat,lng],18);centered=true}
   bar();save();
 }
 navigator.geolocation.watchPosition(p=>{if(!S.test)setPos(p.coords.latitude,p.coords.longitude)},e=>show('GPS indisponible : autorisez la localisation.'),{enableHighAccuracy:true,maximumAge:2000});
-let placing=null,zone=null;
-map.on('click',e=>{
-  if(placing)return putPen(e.latlng);
-  if(S.test)setPos(e.latlng.lat,e.latlng.lng);
-});
+map.on('click',e=>{if(placing)return putPen(e.latlng);if(S.test)setPos(e.latlng.lat,e.latlng.lng)});
 function stopPlacing(){placing=null;if(zone)zone.remove();zone=null}
-function toggleTest(){stopPlacing();draw();S.test=!S.test;draw();show(S.test?'Mode test : touchez la carte pour vous déplacer. Une journée passe en 1 minute.':'Retour au vrai GPS et au temps normal.')}
-const newP=size=>({id:Date.now(),lat:pos.lat,lng:pos.lng,size,species:null,animals:[],toys:[],last:Date.now()});
+function toggleTest(){stopPlacing();draw();S.test=!S.test;draw();show(`<h2>${S.test?'Mode test : 1 jour = 1 minute. Touchez la carte pour vous déplacer.':'Retour au vrai GPS.'}</h2>`)}
+const newP=size=>({id:Date.now(),lat:pos.lat,lng:pos.lng,size,animals:[],ball:null,last:Date.now()});
 function farm(){
   const h=S.pens.find(p=>p.size==='home');if(h)return openPen(h.id);
-  if(!pos)return show('Pas encore de position GPS.');
-  S.pens.push(newP('home'));draw();show('Ferme posée ! Touchez la maison pour la gérer.');
+  if(!pos)return show('<h2>Position GPS en attente</h2>');
+  S.pens.push(newP('home'));draw();openPen(S.pens.at(-1).id);
 }
-const price=s=>(S.n<4?[150,300,500,800][S.n]:Math.round(800*1.5**(S.n-3)))*(s==='large'?2:1);
-function newPen(){
-  show(`<b>Poser un enclos ici</b><br><button onclick="place('small')">Petit, 4 animaux : ${price('small')} 💰</button><button onclick="place('large')">Grand, 6 animaux : ${price('large')} 💰</button>`);
-}
+function newPen(){show('<h2>Nouvel enclos</h2>'+['small','medium','large'].map(k=>`<button onclick="place('${k}')">${SIZE[k][0]}, ${SIZE[k][1]} animaux : ${SIZE[k][2]} 💰</button>`).join(''))}
 function place(size){
-  if(!pos)return show('Pas encore de position GPS.');
-  if(!S.pens.some(p=>p.size==='home'))return show('Posez d’abord votre ferme avec « Ma ferme ».');
-  if(S.coins<price(size))return show(`Il faut ${price(size)} pièces.`);
+  if(!pos||!S.pens.some(p=>p.size==='home'))return show('<h2>Posez d’abord votre ferme</h2>');
+  if(S.coins<SIZE[size][2])return show('<h2>Pas assez de pièces</h2>');
   stopPlacing();placing=size;hide();map.setView([pos.lat,pos.lng],19);
   zone=L.circle([pos.lat,pos.lng],{radius:10,color:'#e0a000'}).addTo(map);
   $('bar').textContent='Touchez le cercle jaune, à côté de la route';
 }
 async function putPen(at){
-  const size=placing,c=price(size),here={...newP(size),lat:at.lat,lng:at.lng};
+  const size=placing,c=SIZE[size][2],here={...newP(size),lat:at.lat,lng:at.lng};
   if(dist(pos,here)>10)return show('Touchez à l’intérieur du cercle jaune (10 m).');
   stopPlacing();bar();
   if(S.pens.some(p=>dist(here,p)<75))return show('Trop proche : il faut 75 m entre deux enclos.');
@@ -110,67 +111,51 @@ async function putPen(at){
     if(j.elements.some(w=>!['footway','path','steps','cycleway','pedestrian'].includes(w.tags.highway)))return show('Cet endroit est sur la route. Appuyez sur « Enclos » et touchez un peu plus sur le côté.');
   }catch(e){return show('Vérification des routes impossible, réessayez.')}
   if(!pay(c))return show('Pas assez de pièces.');
-  S.n++;S.pens.push(here);draw();show('Enclos posé !');
+  S.pens.push(here);draw();show('Enclos posé !');
 }
 function openPen(id){
-  const p=pen(id);tick(p);const cap=CAP[p.size],ok=near(p);
-  let h=`<b>${p.size==='home'?'Ma ferme':'Enclos'} : ${p.animals.length}/${cap}</b><br>Jeux installés : ${p.toys.map(t=>G[t].e).join(' ')||'aucun'}<br>`;
-  p.animals.forEach((a,i)=>{
-    const s=A[p.species];
-    h+=`<div class="animal">${s.e} ${s.n} ${i+1} : bonheur ${a.h.toFixed(1)} %, ${Math.floor(a.stock)} ${s.r}<br>`;
-    if(ok){
-      h+=a.fed>Date.now()?'Nourri ✔ ':`<button onclick="feed(${id},${i})">Donner ${s.f} (${S.food[s.f]})</button>`;
-      p.toys.forEach(t=>h+=a.played[t]===today()?`${G[t].e}✔ `:`<button onclick="play(${id},${i},'${t}')">Jouer ${G[t].e}</button>`);
-    }
-    h+='</div>';
-  });
-  if(!ok)return show(h+`<i>Approchez à 10 m pour agir${pos?` (vous êtes à ${Math.round(dist(pos,p))} m)`:''}.</i>`);
-  if(p.animals.length)h+=`<button onclick="harvest(${id})">Tout récolter</button><button onclick="back(${id})">Rapatrier (${20*p.animals.length} 💰)</button><br>`;
-  if(p.animals.length<cap)for(const k in A){
-    if(p.species&&p.species!==k)continue;
-    h+=`<button onclick="addA(${id},'${k}',false)">Acheter ${A[k].e} ${A[k].p} 💰</button>`;
-    if(S.inv[k]?.length)h+=`<button onclick="addA(${id},'${k}',true)">Poser ${A[k].e} (${S.inv[k].length})</button>`;
-  }
-  h+='<br>';
-  for(const t in G)if(!p.toys.includes(t))h+=`<button onclick="toy(${id},'${t}')">Installer ${G[t].e} ${G[t].p} 💰 (+${G[t].g} %)</button>`;
+  cur=id;const p=pen(id);tick(p);const ok=near(p),a=p.animals[sel]||p.animals[0],[n,cap]=SIZE[p.size];
+  let h=`<h2>${n} : ${p.animals.length}/${cap}</h2><div class="pre">${p.animals.map((x,i)=>`<button class="bete ${x===a?'sel':''}" onclick="sel=${i};openPen(${id})">${svg(x.sp)}<br>${x.name}</button>`).join('')||'Enclos vide'}</div>`;
+  if(a)h+=`<h2>${a.name}, ${Math.floor((Date.now()-a.born)/DAY)} j</h2>Bonheur ${a.h.toFixed(1)} %<div class="jauge"><i style="width:${a.h}%"></i></div>${Math.floor(a.stock)} ${A[a.sp].r} à récolter<br>`;
+  if(!ok)return show(h+`<p>Approchez à 10 m pour agir${pos?` (vous êtes à ${Math.round(dist(pos,p))} m)`:''}.</p>`);
+  const now=Date.now(),b=(t,l,off)=>`<button ${off?'disabled':''} onclick="act('${t}')">${l}</button>`;
+  if(a)h+=b('feed','Nourrir',a.fed>now)+b('water','Eau',a.water>now)+b('brush','Brosser',a.clean>now)+b('play',p.ball?`Jouer (${p.ball.uses})`:'Pas de ballon',!p.ball||now-a.played<3e5)+'<br>'+b('pen','Nettoyer l’enclos')+b('take','Tout récolter')+b('back','Rapatrier 20 💰');
+  if(p.animals.length<cap)h+='<h2>Placer depuis la réserve</h2>'+(S.reserve.map((x,i)=>!p.animals[0]||p.animals[0].sp===x.sp?`<button onclick="put(${i})">${x.name} (${A[x.sp].n})</button>`:'').join('')||'Achetez des animaux au marché.');
+  if(!p.ball)h+='<h2>Installer un ballon</h2>'+Object.keys(BALL).map(k=>`<button onclick="act('ball','${k}')">${BALL[k][0]} ${BALL[k][1]} 💰</button>`).join('');
+  const up={small:'medium',medium:'large'}[p.size];
+  if(up)h+=`<h2>Agrandir</h2>${b('up',`${SIZE[up][0]} : ${SIZE[up][2]-SIZE[p.size][2]} 💰`)}`;
   show(h);
 }
-function change(id,fn){
-  const p=pen(id);tick(p);
-  if(!near(p))return show('Trop loin de l’enclos.');
-  const msg=fn(p);if(msg)return show(msg);
-  draw();openPen(id);
+function act(t,k){
+  const p=pen(cur);tick(p);const a=p.animals[sel]||p.animals[0],now=Date.now(),gain=v=>a.h=Math.min(100,a.h+v);
+  if(!near(p))return show('<h2>Trop loin de l’enclos</h2>');
+  const no=m=>show(`<h2>${m}</h2><button onclick="openPen(${p.id})">Retour</button>`);
+  if(t==='feed'){if(!S.food.foin)return no('Plus de foin : allez au marché');S.food.foin--;a.fed=now+DAY;gain(.5)}
+  if(t==='water'){a.water=now+DAY;gain(.3)}
+  if(t==='brush'){if(!S.food.brosse)return no('Brosse usée');S.food.brosse--;a.clean=now+DAY;gain(.3)}
+  if(t==='pen'){if(S.food.brosse<2)return no('Brosse usée');if(p.cleaned>now-(S.test?6e4:DAY))return no('Enclos déjà propre');S.food.brosse-=2;p.cleaned=now;p.animals.forEach(x=>x.h=Math.min(100,x.h+.2))}
+  if(t==='play'){a.played=now;gain(BALL[p.ball.k][2]);if(!--p.ball.uses)p.ball=null}
+  if(t==='take'||t==='back')(t==='back'?[a]:p.animals).forEach(x=>{const n=Math.floor(x.stock),r=A[x.sp].r;S.res[r]=(S.res[r]||0)+n;x.stock-=n});
+  if(t==='back'){if(!pay(20))return no('Il faut 20 pièces');S.reserve.push(...p.animals.splice(p.animals.indexOf(a),1));sel=0}
+  if(t==='ball'){if(!pay(BALL[k][1]))return no('Pas assez de pièces');p.ball={k,uses:BALL[k][3]}}
+  if(t==='up'){const up={small:'medium',medium:'large'}[p.size];if(!pay(SIZE[up][2]-SIZE[p.size][2]))return no('Pas assez de pièces');p.size=up}
+  draw();openPen(p.id);
 }
-function pay(c){if(S.coins<c)return false;S.coins-=c;return true}
-const feed=(id,i)=>change(id,p=>{
-  const a=p.animals[i],f=A[p.species].f;
-  if(!S.food[f])return `Plus de ${f} : achetez-en au marché.`;
-  S.food[f]--;a.fed=Date.now()+DAY*(a.h>=80?2:1);a.h=Math.min(100,a.h+0.5);
-});
-const play=(id,i,t)=>change(id,p=>{const a=p.animals[i];a.played[t]=today();a.h=Math.min(100,a.h+G[t].g)});
-function gather(p){p.animals.forEach(a=>{const n=Math.floor(a.stock),r=A[p.species].r;S.res[r]=(S.res[r]||0)+n;a.stock-=n})}
-const harvest=id=>change(id,gather);
-const back=id=>change(id,p=>{
-  if(!pay(20*p.animals.length))return 'Pas assez de pièces.';
-  gather(p);(S.inv[p.species]=S.inv[p.species]||[]).push(...p.animals);p.animals=[];p.species=null;
-});
-const addA=(id,k,fromInv)=>change(id,p=>{
-  if(!fromInv&&!pay(A[k].p))return 'Pas assez de pièces.';
-  p.species=k;p.animals.push(fromInv?S.inv[k].pop():animal(50));
-});
-const toy=(id,t)=>change(id,p=>{if(!pay(G[t].p))return 'Pas assez de pièces.';p.toys.push(t)});
+function put(i){const p=pen(cur);if(!near(p))return;tick(p);p.animals.push(...S.reserve.splice(i,1));draw();openPen(p.id)}
+const value=a=>Math.round(A[a.sp].p*(.3+.4*a.h/100));
+function reserve(){
+  show('<h2>Réserve</h2>'+(S.reserve.map((a,i)=>`<div>${svg(a.sp,44)} ${a.name}, bonheur ${Math.round(a.h)} % <button onclick="resell(${i})">Revendre ${value(a)} 💰</button></div>`).join('')||'Aucun animal.')+'<h2>Grange</h2>'+(Object.entries(S.res).filter(x=>x[1]).map(x=>`${x[1]} ${x[0]}`).join(', ')||'Vide'));
+}
+function resell(i){if(!confirm('Revendre cet animal ?'))return;S.coins+=value(S.reserve[i]);S.reserve.splice(i,1);draw();reserve()}
 function market(){
-  let h='<b>Acheter de la nourriture</b><br>',total=0,list='';
-  for(const f in F)h+=`<button onclick="buy('${f}')">5 ${f} : ${5*F[f]} 💰 (stock ${S.food[f]})</button>`;
-  h+='<br><small>grain : poules. herbe : vaches et moutons. mousse : daims.</small><p><b>Vendre</b></p>';
-  for(const k in S.res)if(S.res[k]){list+=`${S.res[k]} ${k} à ${R[k]} 💰<br>`;total+=S.res[k]*R[k]}
-  show(h+(total?list+`<button onclick="sell()">Tout vendre : ${total} 💰</button>`:'Rien à vendre.'));
+  show('<h2>Animaux (vont en réserve)</h2>'+Object.keys(A).map(k=>`<button onclick="buy('${k}')">${svg(k,44)}<br>${A[k].n} ${A[k].p} 💰</button>`).join('')+'<h2>Foin et matériel</h2>'+Object.keys(SHOP).map(k=>`<button onclick="supply('${k}')">${SHOP[k][0]} : ${SHOP[k][1]} 💰</button>`).join('')+'<h2>Vendre</h2>'+(Object.keys(R).filter(k=>S.res[k]).map(k=>`<button onclick="sell('${k}')">${S.res[k]} ${k}, ${R[k]} 💰 pièce</button>`).join('')||'Rien à vendre.'));
 }
-function buy(f){if(!pay(5*F[f]))return show('Pas assez de pièces.');S.food[f]+=5;draw();market()}
-function sell(){for(const k in S.res){S.coins+=S.res[k]*R[k];S.res[k]=0}draw();market()}
-function gift(){
-  if(!S.gifts)return show('Aucun cadeau. Marchez 100 m !');
-  S.gifts--;const c=20+Math.floor(Math.random()*40);S.coins+=c;draw();show(`🎁 ${c} pièces !`);
+function buy(k){if(!pay(A[k].p))return alert('Pas assez de pièces');S.reserve.push(animal(k));draw();market()}
+function supply(k){const [,c,f,n]=SHOP[k];if(!pay(c))return alert('Pas assez de pièces');S.food[f]+=n;draw();market()}
+function sell(k){
+  const q=Math.min(S.res[k],parseInt(prompt(`Combien de ${k} vendre ? (${S.res[k]} en stock)`,S.res[k]))||0);
+  if(q<1||!confirm(`Vendre ${q} ${k} à ${R[k]} pièces, soit ${q*R[k]} pièces ?`))return;
+  S.res[k]-=q;S.coins+=q*R[k];draw();market();
 }
 draw();setInterval(()=>{if(!placing)draw()},10000);
 </script></body></html>
