@@ -2,7 +2,7 @@
 <html lang="fr" translate="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="google" content="notranslate">
 <title>Farm Odyssey</title>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <style>
 html,body{margin:0;height:100%;font:500 15px 'Baloo 2',sans-serif;color:#3b2a14}#map{height:100%}
 #bar,#btns,#modal{position:fixed;left:8px;right:8px;background:#fff3d1;border:4px solid #a5652b;border-radius:20px;box-sizing:border-box}
@@ -28,9 +28,14 @@ h2{background:linear-gradient(#c98a45,#9c5f27);color:#fff;text-shadow:0 2px #5a3
 .scene{width:100%;border-radius:14px;border:4px solid #a5652b;box-sizing:border-box;display:block}.ico{width:54px;height:54px;object-fit:cover;border-radius:50%;border:4px solid #fff3d1;box-shadow:0 0 0 3px #a5652b,0 4px 8px #0007}.cartes{display:grid;grid-template-columns:1fr 1fr;gap:6px}.cartes img{width:100%}.pre{min-height:0;padding:4px;background:#9fd652}.pre:before{display:none}.bete svg{width:56px;height:56px}
 .bulle{display:block;background:#fff;border-radius:12px;font-size:11px;padding:2px;text-shadow:none}
 .bete{transition:transform 1.4s ease-in-out}.saute svg{animation:saut .4s 4}@keyframes saut{50%{transform:translateY(-24px) rotate(-8deg)}}.champ{display:grid;grid-template-columns:1fr 1fr;gap:8px}.champ>div{background:repeating-linear-gradient(#8a5a30 0 12px,#a06b39 12px 24px);border-radius:14px;min-height:110px;padding:6px;text-align:center;color:#fff}
+#btns{position:static;background:none;border:0;box-shadow:none}
+#btns button.rond{position:fixed;z-index:1000;width:66px;height:66px;flex:none;margin:0;padding:0;border-radius:50%;border:4px solid #fff3d1;box-shadow:0 0 0 3px #6e3f17,0 6px 10px #0007}
+.rond svg{width:34px;height:34px;fill:none;stroke:#fff;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.rond b{position:absolute;left:-10px;right:-10px;bottom:-16px;font-size:12px;text-shadow:0 0 4px #fff,0 0 4px #fff}
+#modal{top:60px;bottom:8px;z-index:2000}#s3d canvas{display:block;border-radius:14px;border:4px solid #a5652b;touch-action:none}
 </style></head><body>
 <div id="map"></div><div id="bar"></div><div id="modal"></div>
-<div id="btns"><button onclick="farm()">Ma ferme</button><button onclick="newPen()">Enclos</button><button onclick="market()">Marché</button><button onclick="reserve()">Réserve</button><button onclick="missions()">Missions</button><button onclick="toggleTest()">Test</button></div>
+<div id="btns"><button class="rond" style="left:10px;bottom:28px;background:#e8503a" onclick="farm()"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6"/></svg><b>Ferme</b></button><button class="rond" style="right:10px;bottom:28px;background:#a5652b" onclick="newPen()"><svg viewBox="0 0 24 24"><path d="M5 21V7l2-3 2 3v14M15 21V7l2-3 2 3v14M3 11h18M3 17h18"/></svg><b>Construire</b></button><button class="rond" style="right:10px;bottom:118px;background:#2f9d6a" onclick="market()"><svg viewBox="0 0 24 24"><path d="M4 10h16l-2-6H6zM5 10v10h14V10M9 20v-5h6v5"/></svg><b>Marché</b></button><button class="rond" style="right:10px;bottom:208px;background:#7b5cc4" onclick="reserve()"><svg viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9"/></svg><b>Réserve</b></button><button class="rond" style="left:10px;bottom:208px;background:#f0a000" onclick="missions()"><svg viewBox="0 0 24 24"><path d="M12 3l3 6 6 1-4 4 1 7-6-3-6 3 1-7-4-4 6-1z"/></svg><b>Missions</b></button><button class="rond" style="left:10px;bottom:118px;background:#2f7de1" onclick="commandes()"><svg viewBox="0 0 24 24"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/></svg><b>Commandes</b></button><button class="rond" style="right:10px;top:70px;background:#777" onclick="toggleTest()"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 10q0 2 2 2h10q2 0 2-2l-5-10V3"/></svg><b>Test</b></button></div>
 <script>
 const A={vache:{n:'Vache',r:'lait',d:3,p:150,c:'#fff'},poule:{n:'Poule',r:'oeufs',d:4,p:40,c:'#fff0c2'},mouton:{n:'Mouton',r:'laine',d:2,p:400,c:'#f1ece2'},daim:{n:'Daim',r:'bois',d:2,p:1000,c:'#d99a5b'}};
 const R={ble:6,carottes:12,citrouilles:120,lait:12,oeufs:5,laine:30,bois:60};
@@ -108,7 +113,79 @@ function cueillir(i,nourrir){
   if(nourrir)S.food.foin+=4;else{const r={ble:'ble',carotte:'carottes',citrouille:'citrouilles'}[c];S.res[r]=(S.res[r]||0)+(c==='citrouille'?1:4)}
   p.champ[i]=null;son([988,1319]);coeur(CULT[c][0]);draw();champ();
 }
-setInterval(()=>document.querySelectorAll('.bete').forEach(b=>{if(Math.random()<.6)b.style.transform=`translate(${Math.random()*50-25}px,${Math.random()*36-18}px)`}),1500);
+let rendu,scene,cam,bêtes=[],balle,action={},angle=.3;
+const forme=(g,geo,col,x,y,z,sx=1,sy=1,sz=1)=>{const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:col}));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;g.add(m);return m};
+const boule=r=>new THREE.SphereGeometry(r,20,16),tube=(a,b,h)=>new THREE.CylinderGeometry(a,b,h,10),bloc=(x,y,z)=>new THREE.BoxGeometry(x,y,z);
+function modele(sp){
+  const g=new THREE.Group(),P=sp==='poule',c={vache:'#ffffff',poule:'#fff2cf',mouton:'#f4efe6',daim:'#c98a4b'}[sp],peau=sp==='mouton'?'#4a3b33':c;
+  const pattes=(P?[[-.2,0],[.2,0]]:[[-.35,.5],[.35,.5],[-.35,-.5],[.35,-.5]]).map(([x,z])=>forme(g,tube(.11,.09,.7),P?'#f59a23':peau,x,.35,z));
+  forme(g,boule(.6),c,0,P?.85:1,0,1,.85,P?1:1.4);
+  const tete=new THREE.Group();tete.position.set(0,P?1.35:1.45,P?.45:.85);g.add(tete);
+  forme(tete,boule(.4),peau,0,0,0);
+  for(const x of[-.16,.16]){forme(tete,boule(.1),'#fff',x,.08,.32);forme(tete,boule(.06),'#111',x,.08,.4)}
+  if(P){forme(tete,tube(0,.12,.3),'#f59a23',0,-.08,.5).rotation.x=1.57;forme(tete,boule(.14),'#e8503a',0,.4,0)}
+  else{forme(tete,boule(.22),sp==='vache'?'#ffab9c':'#e8cdb5',0,-.18,.28,1.2,.8,1);for(const x of[-.4,.4])forme(tete,boule(.15),peau,x,.15,0,1.4,.6,.6)}
+  if(sp==='vache'){[[.45,1.2,.3],[-.45,1.05,-.35],[.2,1.45,-.45]].forEach(v=>forme(g,boule(.27),'#4a3020',...v));for(const x of[-.2,.2])forme(tete,tube(0,.07,.3),'#e8c270',x,.45,0)}
+  if(sp==='mouton')for(let i=0;i<14;i++)forme(g,boule(.27),'#fff',Math.sin(i*2.4)*.45,1+Math.cos(i*1.7)*.35,(i/13-.5)*1.3);
+  if(sp==='daim')for(const x of[-.2,.2]){const b=forme(tete,tube(.04,.05,.7),'#6b3f1d',x*1.3,.6,0);b.rotation.z=-x*2;forme(tete,tube(.03,.03,.3),'#6b3f1d',x*2.2,.65,0).rotation.z=x*3}
+  return{g,pattes,tete,but:null};
+}
+function voir3d(p){
+  const boite=$('s3d');if(!boite)return;
+  if(!window.THREE)return boite.textContent='La 3D n’a pas pu se charger.';
+  if(!rendu){rendu=new THREE.WebGLRenderer({antialias:true});rendu.shadowMap.enabled=true;rendu.setPixelRatio(Math.min(2,devicePixelRatio));
+    let x0=null;const c=rendu.domElement;c.onpointerdown=e=>x0=e.clientX;c.onpointerup=()=>x0=null;c.onpointermove=e=>{if(x0!==null){angle-=(e.clientX-x0)/100;x0=e.clientX}};anime()}
+  const w=boite.clientWidth-8;rendu.setSize(w,w*.85);boite.append(rendu.domElement);
+  scene=new THREE.Scene();scene.background=new THREE.Color('#8fd3ff');cam=new THREE.PerspectiveCamera(45,1/.85,.1,100);
+  scene.add(new THREE.HemisphereLight('#ffffff','#6a8f3a',.8));
+  const sol=new THREE.DirectionalLight('#fff1c4',.6);sol.position.set(5,10,4);sol.castShadow=true;scene.add(sol);
+  forme(scene,tube(7,7,.4),'#8ccc48',0,-.2,0).receiveShadow=true;
+  for(let i=0;i<26;i++){const t=i/26*6.283;forme(scene,bloc(.22,1.1,.22),'#b9783a',Math.cos(t)*5.3,.55,Math.sin(t)*5.3);for(const y of[.45,.85]){const r=forme(scene,bloc(.1,.12,1.3),'#9c5f27',Math.cos(t+.121)*5.27,y,Math.sin(t+.121)*5.27);r.rotation.y=-t-.121}}
+  forme(scene,bloc(1.8,.4,.7),'#8a5a30',-2.5,.2,-3.4);forme(scene,bloc(1.6,.25,.5),'#e8c24a',-2.5,.45,-3.4);
+  for(const[x,z]of[[-6,-2],[4,-5],[6,2]]){forme(scene,tube(.2,.3,1.4),'#8a5a30',x,.7,z);forme(scene,boule(1),'#4f9a34',x,2,z)}
+  balle=p.ball?forme(scene,boule(.4),'#e8503a',1.5,.4,1.5):null;
+  bêtes=p.animals.map(a=>{const m=modele(a.sp);m.id=a.id;m.g.position.set(Math.random()*6-3,0,Math.random()*6-3);scene.add(m.g);return m});
+}
+function anime(){
+  requestAnimationFrame(anime);
+  if(!rendu.domElement.isConnected||$('modal').style.display==='none')return;
+  const t=Date.now()/1000;
+  bêtes.forEach((b,i)=>{
+    const g=b.g,act=action.id===b.id&&action.fin>Date.now()?action.t:null;
+    if(!b.but||Math.random()<.004)b.but={x:Math.random()*7-3.5,z:Math.random()*7-3.5};
+    const but=act==='play'&&balle?balle.position:b.but,dx=but.x-g.position.x,dz=but.z-g.position.z,d=Math.hypot(dx,dz),marche=!act||act==='play';
+    if(marche&&d>.4){const v=act?.05:.014;g.position.x+=dx/d*v;g.position.z+=dz/d*v;g.rotation.y=Math.atan2(dx,dz)}
+    b.pattes.forEach((l,j)=>l.rotation.x=marche&&d>.4?Math.sin(t*8+(j%3?3.14:0))*.5:0);
+    b.tete.rotation.x=act==='feed'||act==='water'?.7+Math.sin(t*10)*.15:Math.sin(t*1.5+i)*.08;
+    g.position.y=act==='play'?Math.abs(Math.sin(t*7))*.7:0;
+  });
+  if(balle){balle.position.y=.4+(action.t==='play'&&action.fin>Date.now()?Math.abs(Math.sin(t*6))*1.5:0)}
+  cam.position.set(Math.sin(angle)*10,6.5,Math.cos(angle)*10);cam.lookAt(0,.6,0);rendu.render(scene,cam);
+}
+// nurserie
+const jour=()=>S.test?6e4:DAY;
+function naissance(p){
+  S.nurse=S.nurse||[];
+  const ok=p.animals.filter(a=>a.h>=65);
+  if(ok.length<2||p.birth>Date.now()-jour()||S.nurse.length>=4)return'';
+  p.birth=Date.now();if(Math.random()>.5)return'';
+  S.nurse.push({...animal(ok[0].sp,70),soins:0,soin:0});save();return'<h2>Un bébé est né ! Il t’attend à la nurserie.</h2>';
+}
+function nurserie(){
+  cur=null;S.nurse=S.nurse||[];
+  show('<h2>Nurserie</h2>'+(S.nurse.map((b,i)=>`<p>${svg(b.sp,30+b.soins*15)} ${b.name} : ${b.soins}/3 jours de soins ${b.soins>=3?`<button onclick="grandir(${i})">Envoyer en réserve</button>`:b.soin>Date.now()-jour()?'✔ Soigné':`<button onclick="soigner(${i})">Nourrir et câliner (1 foin)</button>`}</p>`).join('')||'Aucun bébé. Deux animaux avec 65 % de bonheur peuvent en avoir un.'));
+}
+const aLaFerme=()=>near(S.pens.find(p=>p.size==='home')||{lat:0,lng:0});
+function soigner(i){if(!aLaFerme()||!S.food.foin)return alert('Il faut être à la ferme avec du foin.');S.food.foin--;const b=S.nurse[i];b.soins++;b.soin=Date.now();son(...CRI[b.sp]);save();nurserie()}
+function grandir(i){const[b]=S.nurse.splice(i,1);b.born=Date.now();S.reserve.push(b);son([523,659,784]);save();nurserie()}
+// commandes
+const VOISINS=['Mamie Rose','Le boulanger','Fermier Paul'],PRODUITS=['oeufs','lait','ble','carottes'];
+function commandes(){
+  cur=null;prog();const d=new Date().toDateString();
+  if(!S.cmd||S.cmd.day!==d)S.cmd={day:d,list:VOISINS.map(q=>{const k=PRODUITS[Math.random()*4|0],n=3+(Math.random()*5|0);return{q,k,n,gain:Math.round(n*R[k]*1.6)}})};
+  save();show('<h2>Commandes du jour</h2>'+S.cmd.list.map((c,i)=>`<p><b>${c.q}</b> veut ${c.n} ${c.k} (tu en as ${S.res[c.k]||0})<br>${c.fait?'✅ Livrée':`<button ${(S.res[c.k]||0)<c.n?'disabled':''} onclick="livrer(${i})">Livrer : ${c.gain} 💰 + 40 XP</button>`}</p>`).join(''));
+}
+function livrer(i){const c=S.cmd.list[i];if(c.fait||(S.res[c.k]||0)<c.n)return;S.res[c.k]-=c.n;S.coins+=c.gain;S.xp+=40;c.fait=true;son([784,1047,1319]);draw();commandes()}
 function pay(c){if(S.coins<c)return false;S.coins-=c;return true}
 function svg(sp,w=72){
   const c=A[sp].c,small=sp==='poule';
@@ -179,12 +256,15 @@ async function putPen(at){
   if(!pay(c))return show('Pas assez de pièces.');
   S.pens.push(here);draw();show('Enclos posé !');
 }
-function openPen(id){
+function openPen(id){fiche(id);if(pen(id).size!=='potager')voir3d(pen(id))}
+function fiche(id){
   if(pen(id).size==='potager')return champ(id);
   cur=id;const p=pen(id);tick(p);const ok=near(p),a=p.animals[sel]||p.animals[0],[n,cap]=SIZE[p.size];
-  let h=`<h2>${n} : ${p.animals.length}/${cap}</h2><img class="scene" src="${IMG[p.animals[0]?p.animals[0].sp:p.size==='home'?'ferme':'vide']}" alt=""><div class="pre">${p.animals.map((x,i)=>`<button class="bete ${x===a?'sel':''}" onclick="sel=${i};son(...CRI['${x.sp}']);openPen(${id})"><span class="bulle">${humeur(x)}</span>${svg(x.sp)}<br>${x.name}</button>`).join('')||'Enclos vide'}</div>`;
+  let h=`<h2>${n} : ${p.animals.length}/${cap}</h2><div id="s3d"></div><div class="pre">${p.animals.map((x,i)=>`<button class="bete ${x===a?'sel':''}" onclick="sel=${i};son(...CRI['${x.sp}']);openPen(${id})"><span class="bulle">${humeur(x)}</span>${x.name}</button>`).join('')||'Enclos vide'}</div>`;
   if(a)h+=`<h2>${a.name}, ${Math.floor((Date.now()-a.born)/DAY)} j</h2>Bonheur ${a.h.toFixed(1)} %<div class="jauge"><i style="width:${a.h}%"></i></div>${Math.floor(a.stock)} ${A[a.sp].r} à récolter<br>`;
+  if(ok&&p.size==='home')h+='<button onclick="nurserie()">Nurserie</button>';
   if(ok&&p.size==='home')h+='<button onclick="champ(${id})">🥕 Mon potager</button><br>';
+  if(ok&&p.size!=='home')h+=naissance(p);
   if(!ok)return show(h+`<p>Approchez à 10 m pour agir${pos?` (vous êtes à ${Math.round(dist(pos,p))} m)`:''}.</p>`);
   const now=Date.now(),b=(t,l,off)=>`<button ${off?'disabled':''} onclick="act('${t}')">${l}</button>`;
   if(a)h+=b('feed','Nourrir',a.fed>now)+b('water','Eau',a.water>now)+b('brush','Brosser',a.clean>now)+b('play',p.ball?`Jouer (${p.ball.uses})`:'Pas de ballon',!p.ball||now-a.played<3e5)+'<br>'+b('pen','Nettoyer l’enclos')+b('take','Tout récolter')+b('back','Rapatrier 20 💰');
@@ -209,7 +289,7 @@ function act(t,k){
   if(t==='ball'){if(!pay(BALL[k][1]))return no('Pas assez de pièces');p.ball={k,uses:BALL[k][3]}}
   if(t==='up'){const up={small:'medium',medium:'large'}[p.size];if(!pay(SIZE[up][2]-SIZE[p.size][2]))return no('Pas assez de pièces');p.size=up}
   draw();openPen(p.id);
-  if(['feed','play'].includes(t))document.querySelector('.sel')?.classList.add('saute');
+  if(a)action={id:a.id,t,fin:Date.now()+3000};
 }
 function put(i){const p=pen(cur);if(!near(p))return;tick(p);p.animals.push(...S.reserve.splice(i,1));draw();openPen(p.id)}
 const value=a=>Math.round(A[a.sp].p*(.3+.4*a.h/100));
